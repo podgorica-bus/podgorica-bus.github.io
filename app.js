@@ -1,6 +1,14 @@
 (function () {
   const data = window.PODGORICA_TRANSIT;
   const panel = document.getElementById("panel");
+  const panelToggle = document.getElementById("panelToggle");
+  function setPanel(open) {
+    panel.hidden = !open;
+    panelToggle.setAttribute("aria-expanded", String(open));
+    panelToggle.textContent = open ? "Скрыть панель" : "Показать маршруты";
+  }
+  setPanel(!window.matchMedia("(max-width: 850px)").matches);
+  panelToggle.addEventListener("click", () => setPanel(panel.hidden));
   const sourcesButton = document.getElementById("sourcesButton");
   const locateButton = document.getElementById("locateButton");
   const locateLabel = locateButton.querySelector("[data-locate-label]");
@@ -127,6 +135,7 @@
   }
 
   function renderSources() {
+    setPanel(true);
     endManualLocationMode();
     panel.innerHTML = `
       <div class="panel-header">
@@ -201,6 +210,7 @@
   }
 
   function showRoute(routeId, directionId = 0, variantId = 0, contextStopId = null, fit = true) {
+    setPanel(true);
     endManualLocationMode();
     const route = routeById.get(String(routeId));
     if (!route) return;
@@ -273,6 +283,7 @@
   }
 
   function showStop(stopId, focus = false) {
+    setPanel(true);
     endManualLocationMode();
     const stop = stopById.get(String(stopId));
     if (!stop) return;
@@ -517,6 +528,7 @@
   }
 
   function locateUser() {
+    setPanel(true);
     endManualLocationMode();
     if (!navigator.geolocation) {
       failLocation("Этот браузер не поддерживает определение местоположения.");
@@ -666,5 +678,77 @@
   sourcesButton.addEventListener("click", renderSources);
   map.on("click", event => useManualLocation(event.latlng));
   map.on("zoomend", updateStopMarkers);
+  const search = document.getElementById("mapSearch");
+  const query = document.getElementById("mapQuery");
+  const results = document.getElementById("mapSearchResults");
+  const normalize = s => s.toLowerCase().replace(/đ/g, "dj").normalize("NFD").replace(/\p{M}/gu, "");
+  let request, placeMarker;
+  const cache = new Map();
+  function closeSearch() {
+    request?.abort();
+    results.hidden = true;
+  }
+  function resultButton(label, action) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = label;
+    button.addEventListener("click", () => { closeSearch(); action(); });
+    results.append(button);
+  }
+  query.addEventListener("input", closeSearch);
+  search.parentElement.addEventListener("keydown", event => {
+    if (event.key === "Escape") { closeSearch(); query.focus(); }
+  });
+  map.on("click", closeSearch);
+  search.addEventListener("submit", async event => {
+    event.preventDefault();
+    closeSearch();
+    const value = query.value.trim();
+    const key = normalize(value);
+    if (key.length < 2) return;
+    results.replaceChildren();
+    results.hidden = false;
+    resultButton("Закрыть результаты", () => query.focus());
+    const matches = data.stops.filter(s => normalize(s.name).includes(key))
+      .sort((a,b) => Number(normalize(b.name).startsWith(key)) - Number(normalize(a.name).startsWith(key))).slice(0, 6);
+    for (const stop of matches) resultButton("Остановка · " + stop.name, () => showStop(stop.id, true));
+    const status = document.createElement("p");
+    status.setAttribute("role", "status");
+    status.textContent = "Ищем улицы и места в OpenStreetMap…";
+    results.append(status);
+    const controller = request = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 8000);
+    try {
+      let features = cache.get(key);
+      if (!features) {
+        const params = new URLSearchParams({ q: value, limit: "5", bbox: "19.09,42.33,19.45,42.57" });
+        const response = await fetch("https://photon.komoot.io/api/?" + params, { signal: controller.signal });
+        if (!response.ok) throw new Error("Search unavailable");
+        features = (await response.json()).features;
+        if (cache.size >= 30) cache.delete(cache.keys().next().value);
+        cache.set(key, features);
+      }
+      if (controller.signal.aborted) return;
+      status.textContent = features.length ? "Улицы и места · OpenStreetMap" : matches.length ? "Улицы и места не найдены." : "Ничего не найдено.";
+      for (const feature of features) {
+        const [lng, lat] = feature.geometry.coordinates;
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+        const p = feature.properties;
+        const label = [...new Set([p.name || p.street || p.city, p.street, p.city].filter(Boolean))].join(", ");
+        if (!label) continue;
+        resultButton(label, () => {
+          setPanel(false);
+          if (placeMarker) placeMarker.remove();
+          const title = document.createElement("span");
+          title.textContent = label;
+          placeMarker = L.marker([lat, lng]).addTo(map).bindPopup(title);
+          map.setView([lat, lng], 16);
+          placeMarker.openPopup();
+        });
+      }
+    } catch {
+      status.textContent = "Поиск улиц и мест недоступен. Остановки можно искать по карте.";
+    } finally { window.clearTimeout(timeout); }
+  });
   registerWebMcpTools();
 })();

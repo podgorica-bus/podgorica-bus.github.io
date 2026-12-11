@@ -35,7 +35,15 @@
 
     <section class="map-workspace" aria-label="Карта автобусных маршрутов Подгорицы">
       <div id="map" role="application" aria-label="Интерактивная карта"></div>
-      <aside class="panel" id="panel" aria-live="polite">
+      <div class="map-search">
+        <form id="mapSearch" role="search">
+          <input id="mapQuery" type="search" aria-label="Остановка, улица или место" placeholder="Остановка, улица, место" maxlength="120" required>
+          <button type="submit">Найти</button>
+        </form>
+        <div id="mapSearchResults" hidden></div>
+      </div>
+      <button id="panelToggle" class="panel-toggle" type="button" aria-controls="panel" aria-expanded="false">Показать маршруты</button>
+      <aside class="panel" id="panel" aria-live="polite" hidden>
         <p class="panel-kicker">Маршруты и остановки</p>
         <h2>Готовим карту…</h2>
         <p>Загружаем маршрутную сеть Подгорицы.</p>
