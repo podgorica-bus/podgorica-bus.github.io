@@ -12,6 +12,18 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
   <link rel="stylesheet" href="styles.css">
   <link rel="describedby" href="llms.txt">
+  <style>
+    .map-workspace #locateButton {
+      position: absolute;
+      z-index: 710;
+      right: 12px;
+      bottom: max(24px, env(safe-area-inset-bottom));
+      width: auto;
+      min-height: 44px;
+      padding: 0 12px;
+    }
+    .map-workspace #locateButton [data-locate-label] { display: inline; }
+  </style>
 </head>
 <body>
   <main class="app-shell">
@@ -26,10 +38,6 @@
           <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M12 10.5v6M12 7.5h.01"></path></svg>
           <span>Источники</span>
         </button>
-        <button class="location-button" id="locateButton" type="button" aria-label="Показать моё местоположение" aria-pressed="false">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"></path></svg>
-          <span data-locate-label>Где я</span>
-        </button>
       </div>
     </header>
 
@@ -42,6 +50,10 @@
         </form>
         <div id="mapSearchResults" hidden></div>
       </div>
+      <button class="location-button" id="locateButton" type="button" aria-label="Показать моё местоположение" aria-pressed="false">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"></path></svg>
+        <span data-locate-label>Где я</span>
+      </button>
       <button id="panelToggle" class="panel-toggle" type="button" aria-controls="panel" aria-expanded="false">Показать маршруты</button>
       <aside class="panel" id="panel" aria-live="polite" hidden>
         <p class="panel-kicker">Маршруты и остановки</p>
