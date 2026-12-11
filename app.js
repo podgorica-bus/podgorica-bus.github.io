@@ -102,6 +102,11 @@
     }).addTo(stopLayer);
     marker.bindTooltip(escapeHtml(stop.name), { direction: "top", offset: [0, -5], opacity: 0.96 });
     marker.on("click", event => {
+      if (pickingPair) {
+        if (event.originalEvent) L.DomEvent.stopPropagation(event.originalEvent);
+        selectPairPoint(event.latlng);
+        return;
+      }
       if (manualLocationMode) {
         if (event.originalEvent) L.DomEvent.stopPropagation(event.originalEvent);
         useManualLocation({ lat: stop.lat, lng: stop.lng });
@@ -676,7 +681,73 @@
 
   locateButton.addEventListener("click", locateUser);
   sourcesButton.addEventListener("click", renderSources);
-  map.on("click", event => useManualLocation(event.latlng));
+  const pairButton = document.createElement("button");
+  pairButton.type = "button";
+  pairButton.className = "sources-button";
+  pairButton.textContent = "А → Б";
+  pairButton.setAttribute("aria-label", "Выбрать две точки на карте");
+  pairButton.setAttribute("aria-pressed", "false");
+  Object.assign(pairButton.style, { width: "auto", whiteSpace: "nowrap", paddingInline: "8px" });
+  document.getElementById("sourcesButton").before(pairButton);
+  const pairLayer = L.layerGroup().addTo(map);
+  let pickingPair = false;
+  let pair = [];
+  function selectPairPoint(point) {
+    if (!pickingPair) return false;
+    const closest = data.stops.reduce((best, stop) => {
+      const distance = haversineMeters(point, stop);
+      return !best || distance < best.distance ? { stop, distance } : best;
+    }, null);
+    if (!closest) return true;
+    pair.push(closest);
+    const label = pair.length === 1 ? "А" : "Б";
+    L.circleMarker([closest.stop.lat, closest.stop.lng], {
+      radius: pair.length === 1 ? 11 : 8, color: pair.length === 1 ? "#1769aa" : "#a93912",
+      weight: 3, fillOpacity: 0.4, interactive: false
+    }).addTo(pairLayer).bindTooltip(label + " · " + escapeHtml(closest.stop.name), { permanent: true, direction: "right" });
+    if (pair.length === 1) {
+      showMessage("Теперь нажмите на точку назначения (Б).");
+      return true;
+    }
+    pickingPair = false;
+    pairButton.setAttribute("aria-pressed", "false");
+    message.hidden = true;
+    const [a, b] = pair;
+    const matches = new Map();
+    if (String(a.stop.id) !== String(b.stop.id)) {
+      for (const route of data.routes) for (const direction of route.directions) for (const variant of direction.variants) {
+        const ids = variant.stopIds.map(String);
+        const start = ids.indexOf(String(a.stop.id));
+        if (start >= 0 && ids.indexOf(String(b.stop.id), start + 1) >= 0) {
+          const key = JSON.stringify([route.id, direction.id, variant.to]);
+          if (!matches.has(key)) matches.set(key, { route, direction, variant });
+        }
+      }
+    }
+    setPanel(true);
+    panel.innerHTML = `<div class="panel-header"><h2>Прямые маршруты: А → Б</h2>
+      <p>А: ${escapeHtml(a.stop.name)} · ${Math.round(a.distance)} м от точки</p>
+      <p>Б: ${escapeHtml(b.stop.name)} · ${Math.round(b.distance)} м от точки</p></div>
+      <section class="section">${matches.size
+        ? `<ul>${[...matches.values()].map(({route, direction, variant}) => `<li><button class="back-button" type="button" data-action="route-choice" data-route-id="${escapeHtml(route.id)}" data-direction-id="${escapeHtml(direction.id)}" data-variant-id="${escapeHtml(variant.id)}">${escapeHtml(route.short)}</button> В сторону ${escapeHtml(cleanTerminal(variant.to))}</li>`).join("")}</ul>`
+        : `<p>${a.stop.id === b.stop.id ? "Обе точки ближе всего к одной остановке. Выберите другие точки." : "Между этими остановками нет прямого автобуса в выбранном направлении."}</p>`}
+      <p>Ближайшие остановки определены по прямой. Расписание не учитывается.</p></section>`;
+    panel.scrollTop = 0;
+    return true;
+  }
+  pairButton.addEventListener("click", () => {
+    endManualLocationMode();
+    pairLayer.clearLayers();
+    pair = [];
+    pickingPair = !pickingPair;
+    pairButton.setAttribute("aria-pressed", String(pickingPair));
+    if (pickingPair) {
+      setPanel(false);
+      showMessage("Нажмите на точку отправления (А).");
+    } else message.hidden = true;
+  });
+
+  map.on("click", event => { if (!selectPairPoint(event.latlng)) useManualLocation(event.latlng); });
   map.on("zoomend", updateStopMarkers);
   const search = document.getElementById("mapSearch");
   const query = document.getElementById("mapQuery");
