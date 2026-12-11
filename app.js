@@ -566,6 +566,31 @@
 
     const tools = [
       {
+        name: "plan_bus_journey",
+        title: "Как проехать на автобусе в Подгорице",
+        description: "Ищет прямые поездки и поездки с одной пересадкой. Для адресов и ориентиров сначала получите координаты WGS84; расписание и время прибытия инструмент не проверяет.",
+        inputSchema: {
+          type: "object",
+          properties: {
+            from: { description: "ID остановки строкой или координаты {lat, lng}.", anyOf: [
+              { type: "string" }, { type: "object", properties: { lat: { type: "number" }, lng: { type: "number" } }, required: ["lat", "lng"] }
+            ] },
+            to: { description: "ID остановки строкой или координаты {lat, lng}.", anyOf: [
+              { type: "string" }, { type: "object", properties: { lat: { type: "number" }, lng: { type: "number" } }, required: ["lat", "lng"] }
+            ] },
+            walkRadiusMeters: { type: "integer", minimum: 0, maximum: 1500, default: 500 },
+            limit: { type: "integer", minimum: 1, maximum: 20, default: 8 }
+          },
+          required: ["from", "to"],
+          additionalProperties: false
+        },
+        annotations,
+        async execute(input) {
+          const result = window.planPodgoricaJourney(data, input);
+          return { content: [{ type: "text", text: JSON.stringify(result) }], structuredContent: result };
+        }
+      },
+      {
         name: "show_bus_route",
         title: "Показать автобусный маршрут",
         description: "Открывает на карте выбранную линию Подгорицы и одно из её направлений.",
