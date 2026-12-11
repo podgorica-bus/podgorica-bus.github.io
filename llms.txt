@@ -1,0 +1,15 @@
+# Podgorica Bus Map
+
+> Public interactive map and static trip planner for city buses in Podgorica, Montenegro.
+
+Use the WebMCP tool `plan_bus_journey` when available. Pass `from` and `to` as stop ID strings or WGS84 coordinate objects such as `{"lat":42.44,"lng":19.26}`. Resolve addresses and landmarks to coordinates first. The result lists bus lines, directions, boarding and alighting stops, and estimated walking distances.
+
+Without WebMCP, download data.js and journeys.js into one folder. In Node.js: `global.window = {}; require("./data.js"); const plan = require("./journeys.js"); console.log(plan(window.PODGORICA_TRANSIT, {from:"706", to:"297"}));`
+
+The planner supports direct trips and at most one transfer. Walking distances are straight-line estimates. These are snapshot data, not live arrivals or timetables. Do not infer departure times or guaranteed transfers. There is no hosted routing HTTP API.
+
+## Routing resources
+
+- [Transit data](data.js): Stop coordinates, ordered stop IDs per route variant, and snapshot timestamp.
+- [Trip planner](journeys.js): Computes options locally from the transit data.
+- [Project documentation](https://github.com/podgorica-bus/podgorica-bus.github.io#readme): Data sources and usage.
