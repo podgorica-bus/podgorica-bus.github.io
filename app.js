@@ -55,6 +55,9 @@
   map.getPane("networkPane").style.zIndex = 330;
   map.createPane("routePane");
   map.getPane("routePane").style.zIndex = 390;
+  map.createPane("userPositionPane");
+  map.getPane("userPositionPane").style.zIndex = 430;
+  map.getPane("userPositionPane").style.pointerEvents = "none";
   map.createPane("stopPane");
   map.getPane("stopPane").style.zIndex = 440;
 
@@ -62,7 +65,7 @@
   const activeRouteLayer = L.layerGroup().addTo(map);
   const stopLayer = L.layerGroup().addTo(map);
   const locationLayer = L.layerGroup().addTo(map);
-  const stopRenderer = L.canvas({ pane: "stopPane", padding: 0.4 });
+  const stopRenderer = L.canvas({ pane: "stopPane", padding: 0.4, tolerance: 5 });
   const stopMarkers = new Map();
 
   let activeRouteId = null;
@@ -351,12 +354,12 @@
     const direction = route?.directions.find(item => item.id === activeDirectionId);
     const variant = direction?.variants.find(item => item.id === activeVariantId);
     const activeStops = new Set((variant?.stopIds || []).map(String));
-    const baseRadius = map.getZoom() >= 14 ? 4.2 : 3.3;
+    const baseRadius = map.getZoom() >= 16 ? 6.5 : map.getZoom() >= 14 ? 4.2 : 3.3;
 
     stopMarkers.forEach((marker, stopId) => {
       const isSelected = stopId === String(selectedStopId);
       const onRoute = activeStops.has(stopId);
-      marker.setRadius(isSelected ? 8 : onRoute ? 5.4 : baseRadius);
+      marker.setRadius(isSelected ? 8 : onRoute ? Math.max(5.4, baseRadius) : baseRadius);
       marker.setStyle({
         color: isSelected ? "#071b2a" : "#ffffff",
         weight: isSelected ? 2.5 : onRoute ? 2.2 : 1.5,
@@ -504,8 +507,9 @@
       L.circle([userPosition.lat, userPosition.lng], { radius: userPosition.accuracy, color: "#168aad", weight: 1, fillColor: "#168aad", fillOpacity: 0.08, interactive: false }).addTo(locationLayer);
     }
     L.marker([userPosition.lat, userPosition.lng], {
+      pane: "userPositionPane", interactive: false,
       icon: L.divIcon({ className: "user-location-icon", html: '<span class="user-dot"></span>', iconSize: [20, 20], iconAnchor: [10, 10] })
-    }).addTo(locationLayer).bindTooltip(manual ? "Выбранная точка" : "Вы здесь", { direction: "top", offset: [0, -10] });
+    }).addTo(locationLayer);
 
     const nearest = data.stops.map(stop => ({ stop, distance: haversineMeters(userPosition, stop) })).sort((a, b) => a.distance - b.distance).slice(0, 4);
     activeRouteId = null;
